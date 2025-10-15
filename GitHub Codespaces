@@ -1,0 +1,636 @@
+!DOCTYPE html>
+<html lang="en">
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta name="description" content="AI агент для вивчення англійської мови з адаптивною складністю та інтерактивними перекладами слів" />
+    <title>English Learning AI Agent</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Fira+Code:wght@300..700&family=Geist+Mono:wght@100..900&family=Geist:wght@100..900&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&family=IBM+Plex+Sans:ital,wght@0,100..700;1,100..700&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400..700;1,400..700&family=Merriweather:ital,opsz,wght@0,18..144,300..900;1,18..144,300..900&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Outfit:wght@100..900&family=Oxanium:wght@200..800&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&family=Roboto:ital,wght@0,100..900;1,100..900&family=Source+Code+Pro:ital,wght@0,200..900;1,200..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&family=Space+Grotesk:wght@300..700&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <div id="root"></div>   
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Bot, User } from "lucide-react";
+import { TranslationPopup } from "./TranslationPopup";
+
+interface ChatMessageProps {
+  content: string;
+  sender: "ai" | "user";
+  timestamp: Date;
+  onWordClick?: (word: string) => void;
+}
+
+export function ChatMessage({ content, sender, timestamp, onWordClick }: ChatMessageProps) {
+  const [selectedWord, setSelectedWord] = useState<{ word: string; x: number; y: number } | null>(null);
+
+  const handleWordClick = (e: React.MouseEvent, word: string) => {
+    if (sender === "ai" && onWordClick) {
+      const rect = (e.target as HTMLElement).getBoundingClientRect();
+      setSelectedWord({
+        word,
+        x: rect.left + rect.width / 2,
+        y: rect.top,
+      });
+      onWordClick(word);
+    }
+  };
+
+  const renderClickableContent = () => {
+    if (sender === "user") {
+      return <p className="text-[15px] leading-relaxed">{content}</p>;
+    }
+
+    const words = content.split(/(\s+)/);
+    return (
+      <p className="text-[15px] leading-relaxed">
+        {words.map((segment, index) => {
+          if (segment.trim()) {
+            const word = segment.replace(/[.,!?;:]/g, "");
+            return (
+              <span
+                key={index}
+                className="cursor-pointer hover:text-primary transition-colors underline-offset-2 hover:underline font-medium"
+                onClick={(e) => handleWordClick(e, word)}
+                data-testid={clickable-word-${index}}
+              >
+                {segment}
+              </span>
+            );
+          }
+          return <span key={index}>{segment}</span>;
+        })}
+      </p>
+    );
+  };
+
+  return (
+    <>
+      <div
+        className={flex gap-3 ${sender === "user" ? "flex-row-reverse" : "flex-row"} max-w-[70%] ${sender === "user" ? "ml-auto" : ""}}
+        data-testid={message-${sender}}
+      >
+        <div className={w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${sender === "ai" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}}>
+          {sender === "ai" ? <Bot className="w-5 h-5" /> : <User className="w-5 h-5" />}
+        </div>
+        
+        <div className="flex-1">
+          <Card className={p-4 ${sender === "user" ? "bg-primary text-primary-foreground" : ""}}>
+            {renderClickableContent()}
+          </Card>
+          <p className="text-xs opacity-60 mt-1 px-1" data-testid="message-timestamp">
+            {timestamp.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}
+          </p>
+        </div>
+      </div>
+
+      {selectedWord && (
+        <TranslationPopup
+          word={selectedWord.word}
+          x={selectedWord.x}
+          y={selectedWord.y}
+          onClose={() => setSelectedWord(null)}
+        />
+      )}
+    </>
+  );
+}
+import { useEffect, useState } from "react";
+import { Card } from "@/components/ui/card";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+interface TranslationPopupProps {
+  word: string;
+  x: number;
+  y: number;
+  onClose: () => void;
+}
+
+export function TranslationPopup({ word, x, y, onClose }: TranslationPopupProps) {
+  const [translation, setTranslation] = useState<string>("");
+
+  useEffect(() => {
+    // TODO: Replace with actual translation API call
+    const mockTranslations: Record<string, string> = {
+      "hello": "привіт",
+      "world": "світ",
+      "practice": "практика",
+      "vocabulary": "словниковий запас",
+      "language": "мова",
+      "learning": "навчання",
+      "conversation": "розмова",
+      "improve": "покращити",
+      "fluent": "вільно володіти",
+      "understand": "розуміти",
+    };
+
+    const mockTranslation = mockTranslations[word.toLowerCase()] || "переклад";
+    setTranslation(mockTranslation);
+  }, [word]);
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-40"
+        onClick={onClose}
+        data-testid="translation-overlay"
+      />
+      <Card
+        className="fixed z-50 p-3 shadow-2xl backdrop-blur-sm animate-in fade-in slide-in-from-bottom-1 duration-200"
+        style={{
+          left: `${x}px`,
+          top: `${y - 10}px`,
+          transform: "translate(-50%, -100%)",
+          maxWidth: "200px",
+        }}
+        data-testid="translation-popup"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1">
+            <p className="font-medium text-sm" data-testid="translation-word">{word}</p>
+            <p className="text-sm italic text-muted-foreground mt-1" data-testid="translation-text">
+              {translation}
+            </p>
+          </div>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6"
+            onClick={onClose}
+            data-testid="button-close-translation"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      </Card>
+    </>
+  );
+}
+import { useState } from "react";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Send } from "lucide-react";
+
+interface ChatInputProps {
+  onSend: (message: string) => void;
+  disabled?: boolean;
+}
+
+export function ChatInput({ onSend, disabled }: ChatInputProps) {
+  const [message, setMessage] = useState("");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (message.trim() && !disabled) {
+      onSend(message);
+      setMessage("");
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit(e);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="sticky bottom-0 p-4 bg-background border-t shadow-xl">
+      <div className="max-w-4xl mx-auto flex gap-2 items-end">
+        <Textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Type your message in English..."
+          className="resize-none min-h-[50px] max-h-[150px] text-base"
+          disabled={disabled}
+          data-testid="input-message"
+        />
+        <Button
+          type="submit"
+          size="icon"
+          disabled={!message.trim() || disabled}
+          className="rounded-full h-12 w-12 flex-shrink-0"
+          data-testid="button-send"
+        >
+          <Send className="h-5 w-5" />
+        </Button>
+      </div>
+    </form>
+  );
+}
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+type DifficultyLevel = "beginner" | "intermediate" | "advanced";
+
+interface DifficultyBadgeProps {
+  level: DifficultyLevel;
+}
+
+const difficultyConfig = {
+  beginner: {
+    label: "Beginner",
+    color: "bg-green-500 text-white hover:bg-green-600",
+    description: "Simple vocabulary and basic sentence structures",
+  },
+  intermediate: {
+    label: "Intermediate",
+    color: "bg-blue-500 text-white hover:bg-blue-600",
+    description: "Moderate vocabulary with varied sentence patterns",
+  },
+  advanced: {
+    label: "Advanced",
+    color: "bg-purple-500 text-white hover:bg-purple-600",
+    description: "Complex vocabulary and sophisticated expressions",
+  },
+};
+
+export function DifficultyBadge({ level }: DifficultyBadgeProps) {
+  const config = difficultyConfig[level];
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge className={`${config.color} cursor-help`} data-testid="badge-difficulty">
+          {config.label}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p className="text-sm">{config.description}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+import { Card } from "@/components/ui/card";
+import { LucideIcon } from "lucide-react";
+
+interface StatsCardProps {
+  title: string;
+  value: string | number;
+  icon: LucideIcon;
+  description?: string;
+}
+
+export function StatsCard({ title, value, icon: Icon, description }: StatsCardProps) {
+  return (
+    <Card className="p-6" data-testid="card-stats">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex-1">
+          <p className="text-sm text-muted-foreground mb-1">{title}</p>
+          <p className="text-3xl font-semibold" data-testid="stats-value">{value}</p>
+          {description && (
+            <p className="text-xs text-muted-foreground mt-2">{description}</p>
+          )}
+        </div>
+        <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+          <Icon className="w-6 h-6 text-primary" />
+        </div>
+      </div>
+    </Card>
+  );
+}
+import { Moon, Sun } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useTheme } from "@/hooks/use-theme";
+
+export function ThemeToggle() {
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+      data-testid="button-theme-toggle"
+    >
+      <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+      <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+      <span className="sr-only">Toggle theme</span>
+    </Button>
+  );
+}
+import { createContext, useContext, useEffect, useState } from "react";
+
+type Theme = "light" | "dark";
+
+interface ThemeContextType {
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+}
+
+const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const [theme, setTheme] = useState<Theme>(() => {
+    const stored = localStorage.getItem("theme");
+    return (stored as Theme) || "light";
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove("light", "dark");
+    root.classList.add(theme);
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  return (
+    <ThemeContext.Provider value={{ theme, setTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
+
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  if (!context) {
+    throw new Error("useTheme must be used within ThemeProvider");
+  }
+  return context;
+}
+import { MessageSquare } from "lucide-react";
+
+export function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center h-full text-center px-4">
+      <MessageSquare className="w-24 h-24 opacity-20 mb-4" />
+      <h2 className="text-2xl font-semibold mb-2">Start Your English Practice</h2>
+      <p className="text-muted-foreground max-w-md">
+        Begin a conversation with your AI learning assistant. Click on any word to see its Ukrainian translation.
+      </p>
+    </div>
+  );
+}
+import { Card } from "@/components/ui/card";
+import { Bot, Sparkles } from "lucide-react";
+
+interface ProactiveMessageProps {
+  content: string;
+  timestamp: Date;
+}
+
+export function ProactiveMessage({ content, timestamp }: ProactiveMessageProps) {
+  return (
+    <div className="flex gap-3 max-w-[70%] animate-in fade-in slide-in-from-bottom-2 duration-300">
+      <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 bg-primary text-primary-foreground relative">
+        <Bot className="w-5 h-5" />
+        <Sparkles className="w-3 h-3 absolute -top-1 -right-1 text-yellow-400 fill-yellow-400" />
+      </div>
+      
+      <div className="flex-1">
+        <Card className="p-4 border-2 border-primary/20">
+          <p className="text-[15px] leading-relaxed">{content}</p>
+        </Card>
+        <p className="text-xs opacity-60 mt-1 px-1">
+          {timestamp.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })}
+        </p>
+      </div>
+    </div>
+  );
+}
+import { ChatMessage } from "../ChatMessage";
+
+export default function ChatMessageExample() {
+  return (
+    <div className="space-y-6 p-6 bg-background">
+      <ChatMessage
+        content="Hello! I'm your English learning assistant. How are you today?"
+        sender="ai"
+        timestamp={new Date()}
+        onWordClick={(word) => console.log("Word clicked:", word)}
+      />
+      <ChatMessage
+        content="I'm fine, thank you! I want to practice my vocabulary."
+        sender="user"
+        timestamp={new Date()}
+      />
+      <ChatMessage
+        content="That's wonderful! Let's start with some common phrases. What topics interest you?"
+        sender="ai"
+        timestamp={new Date()}
+        onWordClick={(word) => console.log("Word clicked:", word)}
+      />
+    </div>
+  );
+}
+import { TranslationPopup } from "../TranslationPopup";
+
+export default function TranslationPopupExample() {
+  return (
+    <div className="relative h-96 flex items-center justify-center bg-background">
+      <p className="text-muted-foreground">Translation popup positioned in center</p>
+      <TranslationPopup
+        word="vocabulary"
+        x={400}
+        y={200}
+        onClose={() => console.log("Translation closed")}
+      />
+    </div>
+  );
+}
+import { ChatInput } from "../ChatInput";
+
+export default function ChatInputExample() {
+  return (
+    <div className="h-64 bg-background flex flex-col justify-end">
+      <ChatInput
+        onSend={(message) => console.log("Message sent:", message)}
+      />
+    </div>
+  );
+}
+import { DifficultyBadge } from "../DifficultyBadge";
+import { TooltipProvider } from "@/components/ui/tooltip";
+
+export default function DifficultyBadgeExample() {
+  return (
+    <TooltipProvider>
+      <div className="flex gap-4 p-6 bg-background">
+        <DifficultyBadge level="beginner" />
+        <DifficultyBadge level="intermediate" />
+        <DifficultyBadge level="advanced" />
+      </div>
+    </TooltipProvider>
+  );
+}
+import { StatsCard } from "../StatsCard";
+import { BookOpen, Languages, TrendingUp } from "lucide-react";
+
+export default function StatsCardExample() {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 bg-background">
+      <StatsCard
+        title="Words Learned"
+        value={247}
+        icon={BookOpen}
+        description="Keep going!"
+      />
+      <StatsCard
+        title="Translations Requested"
+        value={89}
+        icon={Languages}
+        description="Last 7 days"
+      />
+      <StatsCard
+        title="Practice Streak"
+        value="12 days"
+        icon={TrendingUp}
+        description="Personal best"
+      />
+    </div>
+  );
+}
+import { ThemeToggle } from "../ThemeToggle";
+import { ThemeProvider } from "@/hooks/use-theme";
+
+export default function ThemeToggleExample() {
+  return (
+    <ThemeProvider>
+      <div className="p-6 bg-background flex items-center justify-center gap-4">
+        <p className="text-foreground">Toggle theme:</p>
+        <ThemeToggle />
+      </div>
+    </ThemeProvider>
+  );
+}
+import { EmptyState } from "../EmptyState";
+
+export default function EmptyStateExample() {
+  return (
+    <div className="h-96 bg-background">
+      <EmptyState />
+    </div>
+  );
+}
+import { ProactiveMessage } from "../ProactiveMessage";
+
+export default function ProactiveMessageExample() {
+  return (
+    <div className="p-6 bg-background">
+      <ProactiveMessage
+        content="Hey! I noticed you haven't practiced in a while. How about we discuss your favorite hobbies in English?"
+        timestamp={new Date()}
+      />
+    </div>
+  );
+}
+import { useState } from "react";
+import { ChatMessage } from "@/components/ChatMessage";
+import { ChatInput } from "@/components/ChatInput";
+import { DifficultyBadge } from "@/components/DifficultyBadge";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { EmptyState } from "@/components/EmptyState";
+import { StatsCard } from "@/components/StatsCard";
+import { BookOpen, Languages, TrendingUp, Settings, BarChart } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+
+interface Message {
+  id: string;
+  content: string;
+  sender: "ai" | "user";
+  timestamp: Date;
+  isProactive?: boolean;
+}
+
+export default function ChatPage() {
+  // TODO: remove mock functionality - replace with real state management
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: "1",
+      content: "Hello! I'm your English learning assistant. I'll help you practice vocabulary and conversation. Click on any word I write to see its Ukrainian translation. Let's start - what would you like to talk about today?",
+      sender: "ai",
+      timestamp: new Date(Date.now() - 120000),
+    },
+  ]);
+
+  const [translationCount, setTranslationCount] = useState(0);
+  const [difficultyLevel, setDifficultyLevel] = useState<"beginner" | "intermediate" | "advanced">("intermediate");
+
+  const handleSendMessage = (content: string) => {
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      content,
+      sender: "user",
+      timestamp: new Date(),
+    };
+
+    setMessages((prev) => [...prev, userMessage]);
+
+    // TODO: remove mock functionality - replace with AI API call
+    setTimeout(() => {
+      const aiResponses = [
+        "That's interesting! Can you tell me more about it? I'd love to hear your perspective.",
+        "Great! Let's practice some vocabulary related to that topic. What specific aspects would you like to explore?",
+        "Excellent choice! This is a wonderful opportunity to learn new words and expressions.",
+        "I understand. Let me help you improve your language skills with some practical examples.",
+      ];
+
+      const aiMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: aiResponses[Math.floor(Math.random() * aiResponses.length)],
+        sender: "ai",
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
+    }, 1000);
+  };
+
+  const handleWordClick = (word: string) => {
+    setTranslationCount((prev) => prev + 1);
+    console.log("Translation requested for:", word);
+    
+    // TODO: remove mock functionality - adaptive difficulty logic
+    if (translationCount > 10 && difficultyLevel !== "beginner") {
+      console.log("Many translations requested - considering simplification");
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-screen bg-background">
+      <header className="flex items-center justify-between p-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
+            <BookOpen className="w-6 h-6 text-primary-foreground" />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold">English Learning AI</h1>
+            <p className="text-xs text-muted-foreground">Practice makes perfect</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <DifficultyBadge level={difficultyLevel} />
+          
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="ghost" size="icon" data-testid="button-stats">
+                <BarChart className="h-5 w-5" />
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>Your Learning Statistics</DialogTitle>
+                <DialogDescription>
+                  Track your progress and see how you're improving
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+                <StatsCard
+                  title="Words Learned"
+                  value={247}
+                  icon={BookOpen}
